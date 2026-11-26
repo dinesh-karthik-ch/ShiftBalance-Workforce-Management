@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 
 const shiftAssignmentSchema = new mongoose.Schema(
   {
+    business: { type: mongoose.Schema.Types.ObjectId, ref: "Business", required: true, index: true },
     template: { type: mongoose.Schema.Types.ObjectId, ref: "ShiftTemplate", required: true },
     weekStart: { type: String, required: true, match: /^\d{4}-\d{2}-\d{2}$/ },
     date: { type: String, required: true, match: /^\d{4}-\d{2}-\d{2}$/ },

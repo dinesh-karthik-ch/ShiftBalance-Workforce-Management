@@ -1,0 +1,30 @@
+{
+  "expo": {
+    "name": "ShiftBalance",
+    "slug": "shiftbalance-mobile",
+    "scheme": "shiftbalance",
+    "version": "1.0.6",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "icon": "./assets/icon.png",
+    "ios": {
+      "bundleIdentifier": "com.shiftbalance.mobile"
+    },
+    "android": {
+      "package": "com.shiftbalance.mobile",
+      "versionCode": 7,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#2457FF"
+      }
+    },
+    "plugins": [
+      "expo-secure-store"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "8b7eecfe-6399-4920-a50c-c42fbc0eecd6"
+      }
+    }
+  }
+}

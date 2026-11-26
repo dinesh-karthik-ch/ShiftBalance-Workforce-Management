@@ -2,10 +2,20 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      try {
+        const choice = localStorage.getItem("shiftbalance-theme") || "system";
+        const dark = choice === "dark" || (choice === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+        document.documentElement.classList.toggle("dark", dark);
+        document.documentElement.style.colorScheme = dark ? "dark" : "light";
+      } catch {}
+    </script>
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#4f46e5" />
-    <meta name="description" content="ShiftBalance helps teams manage employee availability, shift schedules, attendance, and workforce reports." />
+    <meta name="theme-color" content="#2457FF" />
+    <meta name="description" content="Plan shifts, manage availability and leave, track attendance, and keep your team in sync with ShiftBalance." />
     <title>ShiftBalance | Workforce Management</title>
   </head>
   <body>

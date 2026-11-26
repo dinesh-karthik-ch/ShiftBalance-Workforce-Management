@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 
 const attendanceSchema = new mongoose.Schema(
   {
+    business: { type: mongoose.Schema.Types.ObjectId, ref: "Business", required: true, index: true },
     shiftAssignment: { type: mongoose.Schema.Types.ObjectId, ref: "ShiftAssignment", required: true },
     employee: { type: mongoose.Schema.Types.ObjectId, ref: "Employee", required: true },
     weekStart: { type: String, required: true, match: /^\d{4}-\d{2}-\d{2}$/ },

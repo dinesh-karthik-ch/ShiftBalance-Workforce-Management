@@ -12,19 +12,14 @@ import {
   Menu,
   X,
   RefreshCw,
-  Sun,
-  Moon,
-  UserRound,
   CheckCircle2,
   LoaderCircle,
-  BriefcaseBusiness,
   Sparkles,
   Power,
   RotateCcw,
   Trash2,
   ClipboardList,
   LogOut,
-  LockKeyhole,
   Bell,
   CheckCheck,
   ClipboardCheck,
@@ -33,6 +28,8 @@ import {
   Check,
 
 } from "lucide-react";
+import Landing from "./Landing";
+import ThemeControl from "./ThemeControl";
 
 const API_URL = (import.meta.env.VITE_API_URL || "http://localhost:5000/api").replace(/\/$/, "");
 
@@ -139,43 +136,26 @@ function SectionHeading({ title, subtitle, action }) {
   );
 }
 
-function StatCard({ title, value, subtitle, icon: Icon, color }) {
-  const colors = {
-    emerald: "bg-emerald-50 text-emerald-700 ring-emerald-100",
-    amber: "bg-amber-50 text-amber-600 ring-amber-100",
-    blue: "bg-blue-50 text-blue-600 ring-blue-100",
-  };
-
+function StatCard({ title, value, subtitle }) {
   return (
-    <Panel className="p-5 transition hover:shadow-md">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-sm font-medium text-slate-500">{title}</p>
-          <p className="mt-3 text-3xl font-bold tracking-tight text-slate-900">
-            {value}
-          </p>
-          <p className="mt-2 text-xs text-slate-500">{subtitle}</p>
-        </div>
-        <div className={`rounded-xl p-3 ring-1 ${colors[color]}`}>
-          <Icon size={21} />
-        </div>
-      </div>
+    <Panel className="sb-stat p-5">
+      <p className="text-sm font-medium text-slate-500">{title}</p>
+      <p className="mt-3 text-3xl font-bold tracking-tight text-slate-900">{value}</p>
+      <p className="mt-2 text-xs text-slate-500">{subtitle}</p>
     </Panel>
   );
 }
 
 function EmptyState({ message }) {
   return (
-    <div className="px-4 py-10 text-center">
-      <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-slate-100 text-slate-500">
-        <CalendarDays size={21} />
-      </div>
-      <p className="text-sm text-slate-500">{message}</p>
+    <div className="px-6 py-10 text-center">
+      <p className="text-sm font-medium text-slate-500">{message}</p>
     </div>
   );
 }
 
 function App() {
+  const [publicView, setPublicView] = useState(() => window.location.pathname === "/login" || window.location.pathname === "/register" ? "auth" : "landing");
   const [activePage, setActivePage] = useState("overview");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
@@ -184,13 +164,15 @@ function App() {
   const [leaveRequests, setLeaveRequests] = useState([]);
   const [selectedEmployee, setSelectedEmployee] = useState(null);
   const [currentUser, setCurrentUser] = useState(null);
-  const [authChecking, setAuthChecking] = useState(true);
+  const [authChecking, setAuthChecking] = useState(() => Boolean(localStorage.getItem("shiftbalance-token")));
   const [authLoading, setAuthLoading] = useState(false);
   const [authError, setAuthError] = useState("");
   const [loginForm, setLoginForm] = useState({ email: "", password: "" });
-  const [authMode, setAuthMode] = useState("login");
-  const [registerForm, setRegisterForm] = useState({ name: "", email: "", password: "" });
-  const [loading, setLoading] = useState(true);
+  const [authMode, setAuthMode] = useState(() => window.location.pathname === "/register" ? "register" : "login");
+  const [registerForm, setRegisterForm] = useState({ name: "", email: "", password: "", businessName: "", inviteCode: "" });
+  const [registerMode, setRegisterMode] = useState("business");
+  const [inviteDetails, setInviteDetails] = useState(null);
+  const [loading, setLoading] = useState(() => Boolean(localStorage.getItem("shiftbalance-token")));
   const [connected, setConnected] = useState(false);
 
   const [message, setMessage] = useState(null);
@@ -223,9 +205,35 @@ function App() {
   const [savingShiftTemplate, setSavingShiftTemplate] = useState(false);
   const [generatingSchedule, setGeneratingSchedule] = useState(false);
   const [scheduleLoading, setScheduleLoading] = useState(false);
-  const [isDarkMode, setIsDarkMode] = useState(
-    () => localStorage.getItem("shiftbalance-theme") === "dark"
-  );
+  const [themePreference, setThemePreference] = useState(() => {
+    const saved = localStorage.getItem("shiftbalance-theme");
+    return ["light", "dark", "system"].includes(saved) ? saved : "system";
+  });
+  const [systemDark, setSystemDark] = useState(() => window.matchMedia("(prefers-color-scheme: dark)").matches);
+  const isDarkMode = themePreference === "system" ? systemDark : themePreference === "dark";
+
+  useEffect(() => {
+    const onPopState = () => {
+      setPublicView(window.location.pathname === "/login" || window.location.pathname === "/register" ? "auth" : "landing");
+      setAuthMode(window.location.pathname === "/register" ? "register" : "login");
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  function showAuth(mode) {
+    setAuthMode(mode);
+    setAuthError("");
+    setPublicView("auth");
+    window.history.pushState({}, "", mode === "register" ? "/register" : "/login");
+    window.scrollTo(0, 0);
+  }
+
+  function showLanding() {
+    setPublicView("landing");
+    window.history.pushState({}, "", "/");
+    window.scrollTo(0, 0);
+  }
 
   async function loadData(user = currentUser) {
     if (!user) return;
@@ -288,11 +296,7 @@ function App() {
   useEffect(() => {
     let cancelled = false;
     const token = localStorage.getItem("shiftbalance-token");
-    if (!token) {
-      setAuthChecking(false);
-      setLoading(false);
-      return () => { cancelled = true; };
-    }
+    if (!token) return;
 
     apiRequest("/auth/me")
       .then(async (user) => {
@@ -311,6 +315,8 @@ function App() {
       });
 
     return () => { cancelled = true; };
+    // Authentication is restored once on mount; data refreshes use their own handlers.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -320,19 +326,30 @@ function App() {
   useEffect(() => {
     document.documentElement.classList.toggle("dark", isDarkMode);
     document.documentElement.style.colorScheme = isDarkMode ? "dark" : "light";
-    localStorage.setItem("shiftbalance-theme", isDarkMode ? "dark" : "light");
-  }, [isDarkMode]);
+    localStorage.setItem("shiftbalance-theme", themePreference);
+  }, [isDarkMode, themePreference]);
+
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-color-scheme: dark)");
+    const update = (event) => setSystemDark(event.matches);
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
 
   async function handleRegister(event) {
     event.preventDefault();
     setAuthLoading(true);
     setAuthError("");
     try {
-      const result = await apiRequest("/auth/register", { method: "POST", body: JSON.stringify(registerForm) });
+      const result = await apiRequest("/auth/register", { method: "POST", body: JSON.stringify({
+        name: registerForm.name, email: registerForm.email, password: registerForm.password,
+        ...(registerMode === "business" ? { businessName: registerForm.businessName } : { inviteCode: registerForm.inviteCode }),
+      }) });
       localStorage.setItem("shiftbalance-token", result.token);
       setCurrentUser(result.user);
       setActivePage("overview");
-      setRegisterForm({ name: "", email: "", password: "" });
+      window.history.replaceState({}, "", "/app");
+      setRegisterForm({ name: "", email: "", password: "", businessName: "", inviteCode: "" });
       await loadData(result.user);
     } catch (error) {
       setAuthError(error.message);
@@ -354,6 +371,7 @@ function App() {
       localStorage.setItem("shiftbalance-token", result.token);
       setCurrentUser(result.user);
       setActivePage("overview");
+      window.history.replaceState({}, "", "/app");
       setLoginForm({ email: "", password: "" });
       await loadData(result.user);
     } catch (error) {
@@ -367,11 +385,13 @@ function App() {
   async function handleLogout() {
     try {
       await apiRequest("/auth/logout", { method: "POST" });
-    } catch (_error) {
+    } catch {
       // Clear local credentials even if the network is offline.
     }
     localStorage.removeItem("shiftbalance-token");
     setCurrentUser(null);
+    setInviteDetails(null);
+    showLanding();
     setEmployees([]);
     setAvailability([]);
     setLeaveRequests([]);
@@ -416,6 +436,17 @@ function App() {
       });
       await loadData(currentUser);
       notify("success", `Leave request ${status}.`);
+    } catch (error) {
+      notify("error", error.message);
+    }
+  }
+
+  async function handleInviteEmployee(employee) {
+    try {
+      setInviteDetails(null);
+      const details = await apiRequest(`/employees/${employee._id}/invite`, { method: "POST" });
+      setInviteDetails(details);
+      setMessage(null);
     } catch (error) {
       notify("error", error.message);
     }
@@ -825,10 +856,6 @@ function App() {
       .includes(searchTerm.toLowerCase())
   );
 
-  const departments = new Set(
-    employees.map((employee) => employee.department).filter(Boolean)
-  ).size;
-
   // Older employee documents without isActive are treated as active.
   const activeEmployees = employees.filter((employee) => employee.isActive !== false);
 
@@ -880,6 +907,7 @@ function App() {
       page = "overview";
     }
     setActivePage(page);
+    if (page !== "employees") setInviteDetails(null);
     setMobileMenuOpen(false);
     setMessage(null);
   }
@@ -950,6 +978,12 @@ function App() {
                       >
                         View
                       </button>
+                      {employee._id !== currentUser._id && !employee.hasAccount && isActive && <button
+                        type="button"
+                        onClick={() => handleInviteEmployee(employee)}
+                        className="rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"
+                        aria-label={`Create invitation for ${employee.name}`}
+                      >Invite</button>}
                       <button
                         type="button"
                         onClick={() => handleToggleEmployeeStatus(employee)}
@@ -1566,33 +1600,41 @@ function App() {
   }
 
   if (!currentUser) {
+    if (publicView === "landing") return <Landing onLogin={() => showAuth("login")} onRegister={() => showAuth("register")} isDarkMode={isDarkMode} themePreference={themePreference} onThemeChange={setThemePreference} />;
     return (
       <div className="relative flex min-h-screen items-center justify-center overflow-hidden bg-slate-50 px-4 py-10 text-slate-900 dark:bg-slate-950 dark:text-slate-100">
-        <div className="absolute right-6 top-6">
-          <button type="button" onClick={() => setIsDarkMode((current) => !current)} aria-label={isDarkMode ? "Switch to light theme" : "Switch to dark theme"} className="rounded-xl border border-slate-200 bg-white p-2.5 text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">
-            {isDarkMode ? <Sun size={18} /> : <Moon size={18} />}
-          </button>
-        </div>
+        <div className="absolute right-6 top-6"><ThemeControl preference={themePreference} onChange={setThemePreference} isDarkMode={isDarkMode} /></div>
         
         
         <section className="relative w-full max-w-md rounded-3xl border border-slate-200 bg-white p-7 shadow-xl dark:border-slate-800 dark:bg-slate-900 sm:p-9">
+          <button type="button" onClick={showLanding} className="mb-6 text-sm font-semibold text-[#2457ff] hover:underline dark:text-[#7c9dff]">← Back to home</button>
           <div className="mb-7 flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#4f46e5] text-white shadow-lg shadow-emerald-950/20"><CalendarDays size={24} /></div>
+            <div className="sb-app-mark" aria-hidden="true">S</div>
             <div>
               <h1 className="text-xl font-bold tracking-tight">ShiftBalance</h1>
               <p className="mt-0.5 text-xs tracking-wide text-slate-500">WORKFORCE MANAGEMENT</p>
             </div>
           </div>
           <div className="mb-6">
-            <h2 className="text-2xl font-bold tracking-tight">{authMode === "login" ? "Welcome back" : "Create your account"}</h2>
-            <p className="mt-2 text-sm leading-6 text-slate-500">{authMode === "login" ? "Sign in to your ShiftBalance account." : "Join ShiftBalance to view and manage your work schedule."}</p>
+            <h2 className="text-2xl font-bold tracking-tight">{authMode === "login" ? "Welcome back" : registerMode === "business" ? "Start your business" : "Join your team"}</h2>
+            <p className="mt-2 text-sm leading-6 text-slate-500">{authMode === "login" ? "Sign in to your ShiftBalance account." : registerMode === "business" ? "Create a private workspace for your team. You'll be its first manager." : "Enter the invitation code your manager shared with you."}</p>
           </div>
           {authError && <div role="alert" className="mb-5 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700 dark:border-rose-900 dark:bg-rose-950 dark:text-rose-200">{authError}</div>}
+          {authMode === "register" && <div className="mb-5 grid grid-cols-2 gap-2 rounded-xl bg-slate-100 p-1 dark:bg-slate-800" role="group" aria-label="Account type">
+            {[["business", "Create a business"], ["invite", "Join a team"]].map(([value, label]) => <button key={value} type="button" aria-pressed={registerMode === value} onClick={() => { setRegisterMode(value); setAuthError(""); }} className={`min-h-11 rounded-lg px-2 py-2 text-xs font-semibold transition ${registerMode === value ? "bg-white text-[#2457ff] shadow-sm dark:bg-slate-700 dark:text-[#7c9dff]" : "text-slate-600 dark:text-slate-300"}`}>{label}</button>)}
+          </div>}
           <form onSubmit={authMode === "login" ? handleLogin : handleRegister} className="space-y-4">
             {authMode === "register" && <div>
               <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Full name</label>
               <input type="text" autoComplete="name" minLength={2} maxLength={100} required value={registerForm.name} onChange={(event) => setRegisterForm({ ...registerForm, name: event.target.value })} placeholder="Your full name" className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm outline-none focus:border-emerald-400 dark:border-slate-700 dark:bg-slate-950" />
             </div>}
+            {authMode === "register" && (registerMode === "business" ? <div>
+              <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Business name</label>
+              <input type="text" autoComplete="organization" minLength={2} maxLength={100} required value={registerForm.businessName} onChange={(event) => setRegisterForm({ ...registerForm, businessName: event.target.value })} placeholder="Your business name" className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm dark:border-slate-700" />
+            </div> : <div>
+              <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Invitation code</label>
+              <input type="text" autoCapitalize="none" autoComplete="off" required value={registerForm.inviteCode} onChange={(event) => setRegisterForm({ ...registerForm, inviteCode: event.target.value.trim() })} placeholder="Code from your manager" className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm dark:border-slate-700" />
+            </div>)}
             <div>
               <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Email address</label>
               <input type="email" autoComplete="email" required value={authMode === "login" ? loginForm.email : registerForm.email} onChange={(event) => authMode === "login" ? setLoginForm({ ...loginForm, email: event.target.value }) : setRegisterForm({ ...registerForm, email: event.target.value })} placeholder="you@company.com" className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm outline-none focus:border-emerald-400 dark:border-slate-700 dark:bg-slate-950" />
@@ -1601,16 +1643,15 @@ function App() {
               <label className="mb-1.5 block text-sm font-medium text-slate-700 dark:text-slate-300">Password</label>
               <input type="password" autoComplete={authMode === "login" ? "current-password" : "new-password"} minLength={authMode === "register" ? 8 : undefined} maxLength={128} required value={authMode === "login" ? loginForm.password : registerForm.password} onChange={(event) => authMode === "login" ? setLoginForm({ ...loginForm, password: event.target.value }) : setRegisterForm({ ...registerForm, password: event.target.value })} placeholder={authMode === "login" ? "Enter your password" : "At least 8 characters"} className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-3 text-sm outline-none focus:border-emerald-400 dark:border-slate-700 dark:bg-slate-950" />
             </div>
-            <button type="submit" disabled={authLoading} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#4f46e5] px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#4338ca] disabled:cursor-not-allowed disabled:opacity-60">
-              {authLoading ? <LoaderCircle size={17} className="animate-spin" /> : <LockKeyhole size={17} />}
+            <button type="submit" disabled={authLoading} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#211d58] px-4 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-[#353081] disabled:cursor-not-allowed disabled:opacity-60">
               {authLoading ? (authMode === "login" ? "Signing in..." : "Creating account...") : (authMode === "login" ? "Sign in" : "Create account")}
             </button>
           </form>
           <p className="mt-5 text-center text-sm text-slate-500">
             {authMode === "login" ? "New to ShiftBalance? " : "Already have an account? "}
-            <button type="button" onClick={() => { setAuthMode(authMode === "login" ? "register" : "login"); setAuthError(""); }} className="font-semibold text-[#4f46e5] hover:underline">{authMode === "login" ? "Create an account" : "Sign in instead"}</button>
+            <button type="button" onClick={() => showAuth(authMode === "login" ? "register" : "login")} className="font-semibold text-[#2457ff] hover:underline dark:text-[#7c9dff]">{authMode === "login" ? "Create an account" : "Sign in instead"}</button>
           </p>
-          {authMode === "register" && <p className="mt-3 text-center text-xs leading-5 text-slate-500">New registrations are employee accounts. Manager access can only be granted by an existing manager.</p>}
+          {authMode === "register" && <p className="mt-3 text-center text-xs leading-5 text-slate-500">{registerMode === "business" ? "Your team’s records stay inside your business workspace." : "Use the same email address your manager added to the team."}</p>}
         </section>
       </div>
     );
@@ -1627,15 +1668,13 @@ function App() {
       )}
 
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r transition-transform duration-200 ${isDarkMode ? "border-slate-800 bg-slate-950 text-white" : "border-emerald-100 bg-[#e8f0e9] text-[#23382b] shadow-xl shadow-emerald-950/5"} ${mobileMenuOpen ? "translate-x-0" : "-translate-x-full"} lg:translate-x-0`}
+        className={`fixed inset-y-0 left-0 z-50 flex w-64 flex-col border-r transition-transform duration-200 ${isDarkMode ? "border-slate-800 bg-slate-950 text-white" : "border-emerald-100 bg-[#f0effa] text-[#211d58] shadow-xl shadow-emerald-950/5"} ${mobileMenuOpen ? "translate-x-0" : "-translate-x-full"} lg:translate-x-0`}
       >
         <div className={`flex h-[76px] items-center gap-3 border-b px-6 ${isDarkMode ? "border-white/10" : "border-emerald-200/80"}`}>
-          <div className={`flex h-10 w-10 items-center justify-center rounded-xl shadow-md ${isDarkMode ? "bg-indigo-500 text-white shadow-indigo-950/30" : "bg-[#315c47] text-white shadow-emerald-950/15"}`} aria-label="ShiftBalance logo">
-            <CalendarDays size={22} strokeWidth={2.2} />
-          </div>
+          <div className="sb-app-mark" aria-label="ShiftBalance logo">S</div>
           <div>
             <p className="text-lg font-bold tracking-tight">ShiftBalance</p>
-            <p className={`text-[11px] tracking-wide ${isDarkMode ? "text-slate-400" : "text-emerald-800/65"}`}>WORKFORCE MANAGEMENT</p>
+            <p className={`max-w-36 truncate text-[11px] tracking-wide ${isDarkMode ? "text-slate-400" : "text-emerald-800/65"}`} title={currentUser.business?.name}>{currentUser.business?.name || "WORKFORCE MANAGEMENT"}</p>
           </div>
           <button
             className={`ml-auto rounded-lg p-1.5 lg:hidden ${isDarkMode ? "text-slate-400 hover:bg-white/10" : "text-emerald-800/70 hover:bg-emerald-900/10"}`}
@@ -1653,9 +1692,9 @@ function App() {
               <button
                 key={id}
                 onClick={() => navigateTo(id)}
-                className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition ${activePage === id ? (isDarkMode ? "bg-indigo-500 text-white shadow-lg shadow-indigo-950/30" : "bg-[#315c47] text-white shadow-md shadow-emerald-900/15") : (isDarkMode ? "text-slate-400 hover:bg-white/5 hover:text-white" : "text-[#526b5a] hover:bg-white/70 hover:text-[#203b2b]")}`}
+                className={`flex w-full items-center gap-3 rounded-xl px-3 py-3 text-sm font-medium transition ${activePage === id ? (isDarkMode ? "bg-indigo-500 text-white shadow-lg shadow-indigo-950/30" : "bg-[#211d58] text-white shadow-md shadow-emerald-900/15") : (isDarkMode ? "text-slate-400 hover:bg-white/5 hover:text-white" : "text-[#64647d] hover:bg-white/70 hover:text-[#211d58]")}`}
               >
-                <Icon size={19} />
+                <Icon size={18} strokeWidth={1.8} aria-hidden="true" />
                 <span>{label}</span>
                 {id === "conflicts" && conflictItems.length > 0 && <span className="ml-auto rounded-md bg-rose-500/20 px-1.5 py-0.5 text-[10px] text-rose-200">{conflictItems.length}</span>}
                 {id === "notifications" && notifications.filter((item) => !item.readAt).length > 0 && <span className="ml-auto rounded-md bg-emerald-500 px-1.5 py-0.5 text-[10px] text-white">{notifications.filter((item) => !item.readAt).length}</span>}
@@ -1665,18 +1704,14 @@ function App() {
         </div>
 
         <div className="mt-auto p-4">
-          <div className={`rounded-2xl border p-4 ${isDarkMode ? "border-white/10 bg-white/[0.04]" : "border-emerald-200 bg-white/65"}`}>
-            <div className={`mb-3 flex h-9 w-9 items-center justify-center rounded-xl ${isDarkMode ? "bg-amber-400/10 text-amber-300" : "bg-amber-100 text-amber-700"}`}><Sparkles size={18} /></div>
-            <p className={`text-sm font-semibold ${isDarkMode ? "text-white" : "text-[#23382b]"}`}>Smarter scheduling</p>
-            <p className={`mt-1.5 text-xs leading-5 ${isDarkMode ? "text-slate-400" : "text-[#607566]"}`}>Build a balanced workforce, one shift at a time.</p>
-          </div>
+          <p className="px-2 text-xs leading-5 opacity-60">Plan the week. Keep everyone informed.</p>
           <div className="mt-5 flex items-center gap-3 px-2 py-2">
             <div className={`flex h-9 w-9 items-center justify-center rounded-full text-sm font-bold ${isDarkMode ? "bg-emerald-400/20 text-emerald-200" : "bg-emerald-200 text-emerald-900"}`} aria-label={`${currentUser.name} initials`}>{getInitials(currentUser.name)}</div>
             <div className="min-w-0 flex-1">
-              <p className={`truncate text-sm font-semibold ${isDarkMode ? "text-white" : "text-[#23382b]"}`}>{currentUser.name}</p>
-              <p className={`text-xs capitalize ${isDarkMode ? "text-slate-500" : "text-[#607566]"}`}>{currentUser.role}</p>
+              <p className={`truncate text-sm font-semibold ${isDarkMode ? "text-white" : "text-[#211d58]"}`}>{currentUser.name}</p>
+              <p className={`text-xs capitalize ${isDarkMode ? "text-slate-500" : "text-[#64647d]"}`}>{currentUser.role}</p>
             </div>
-            <button type="button" onClick={handleLogout} aria-label="Sign out" title="Sign out" className={`rounded-lg p-2 ${isDarkMode ? "text-slate-400 hover:bg-white/10 hover:text-white" : "text-[#526b5a] hover:bg-white/70 hover:text-[#203b2b]"}`}>
+            <button type="button" onClick={handleLogout} aria-label="Sign out" title="Sign out" className={`rounded-lg p-2 ${isDarkMode ? "text-slate-400 hover:bg-white/10 hover:text-white" : "text-[#64647d] hover:bg-white/70 hover:text-[#211d58]"}`}>
               <LogOut size={17} />
             </button>
           </div>
@@ -1691,7 +1726,7 @@ function App() {
             </button>
             <div className="min-w-0">
               <div className="flex items-center gap-2 text-xs text-slate-400">
-                <span>Workspace</span><span>/</span>
+                <span className="max-w-28 truncate">{currentUser.business?.name || "Workspace"}</span><span>/</span>
                 <span className="truncate text-slate-600">{pageInfo.title}</span>
               </div>
               <h1 className="mt-1 truncate text-base font-bold tracking-tight text-slate-900 sm:text-lg">{pageInfo.title}</h1>
@@ -1699,7 +1734,7 @@ function App() {
           </div>
 
           <div className="flex shrink-0 items-center gap-2 sm:gap-3">
-            <div className="relative hidden md:block">
+            {currentUser.role === "manager" && activePage === "employees" && <div className="relative hidden md:block">
               <Search size={17} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
               <input
                 value={searchTerm}
@@ -1707,20 +1742,12 @@ function App() {
                 placeholder="Search employees..."
                 className="w-44 rounded-xl border border-slate-200 bg-slate-50 py-2 pl-9 pr-3 text-sm outline-none transition placeholder:text-slate-400 focus:border-emerald-300 focus:bg-white lg:w-60"
               />
-            </div>
+            </div>}
             <div className={`hidden items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium sm:flex ${connected ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700"}`}>
               <span className={`h-1.5 w-1.5 rounded-full ${connected ? "bg-emerald-500" : "bg-amber-500"}`} />
               {connected ? "Connected" : "Checking API"}
             </div>
-            <button
-              type="button"
-              onClick={() => setIsDarkMode((current) => !current)}
-              aria-label={isDarkMode ? "Switch to light theme" : "Switch to dark theme"}
-              title={isDarkMode ? "Switch to light theme" : "Switch to dark theme"}
-              className="rounded-xl border border-slate-200 bg-white p-2.5 text-slate-600 transition hover:bg-slate-50"
-            >
-              {isDarkMode ? <Sun size={17} /> : <Moon size={17} />}
-            </button>
+            <ThemeControl preference={themePreference} onChange={setThemePreference} isDarkMode={isDarkMode} />
             <button onClick={() => loadData()} aria-label="Refresh data" title="Refresh data" className="rounded-xl border border-slate-200 p-2.5 text-slate-600 transition hover:bg-slate-50">
               <RefreshCw size={17} className={loading ? "animate-spin" : ""} />
             </button>
@@ -1797,28 +1824,16 @@ function App() {
 
           {activePage === "overview" && (
             <>
-              <section className={`hero-banner relative mb-7 overflow-hidden rounded-3xl p-6 sm:p-9 ${isDarkMode ? "hero-banner-dark text-white" : "hero-banner-light text-[#203b2d]"}`}>
-                <div className="relative z-10 max-w-2xl">
-                  <div className={`mb-4 inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-semibold ${isDarkMode ? "border-white/20 bg-white/10 text-indigo-50" : "border-[#b9d2c0] bg-white/75 text-[#315c47]"}`}><Sparkles size={14} />Your workforce, in balance</div>
-                  <h2 className="text-2xl font-bold leading-tight tracking-tight sm:text-3xl">Plan better shifts.<br className="hidden sm:block" /> Build a happier team.</h2>
-                  <p className={`mt-3 max-w-xl text-sm leading-6 sm:text-base ${isDarkMode ? "text-indigo-100" : "text-[#587263]"}`}>Keep employee records organized and availability visible before building your weekly roster.</p>
-                  <div className="mt-6 flex flex-wrap gap-3">
-                    {currentUser.role === "manager" && <button onClick={() => navigateTo("employees")} className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold shadow-sm transition ${isDarkMode ? "bg-white text-indigo-700 hover:bg-indigo-50" : "bg-[#315c47] text-white hover:bg-[#264b39]"}`}><Plus size={17} />Add employee</button>}
-                    <button onClick={() => navigateTo("availability")} className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition ${isDarkMode ? "border-white/30 bg-white/10 text-white hover:bg-white/20" : "border-[#c5d9ca] bg-white/70 text-[#315c47] hover:bg-white"}`}>{currentUser.role === "manager" ? "Manage availability" : "My availability"}<ArrowUpRight size={16} /></button>
-                    <button onClick={() => navigateTo("leave")} className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition ${isDarkMode ? "border-white/30 bg-white/10 text-white hover:bg-white/20" : "border-[#c5d9ca] bg-white/70 text-[#315c47] hover:bg-white"}`}>Leave requests<ArrowUpRight size={16} /></button>
-                  </div>
-                </div>
-                <div className={`pointer-events-none absolute -right-12 -top-24 h-80 w-80 rounded-full border ${isDarkMode ? "border-white/10" : "border-[#315c47]/10"}`} />
-                <div className={`pointer-events-none absolute -right-1 -top-12 h-64 w-64 rounded-full border ${isDarkMode ? "border-white/10" : "border-[#315c47]/10"}`} />
-                <div className={`pointer-events-none absolute -bottom-36 right-24 h-64 w-64 rounded-full blur-sm ${isDarkMode ? "bg-white/[0.06]" : "bg-[#315c47]/[0.06]"}`} />
-                <CalendarDays className={`pointer-events-none absolute bottom-8 right-9 hidden sm:block ${isDarkMode ? "text-white/[0.12]" : "text-[#315c47]/[0.12]"}`} size={150} strokeWidth={1} />
+              <section className="sb-overview-intro">
+                <div><p className="sb-overview-label">{currentUser.role === "manager" ? "MANAGER WORKSPACE" : "EMPLOYEE WORKSPACE"} / WEEK OF {formatScheduleDate(selectedWeekStart).toUpperCase()}</p><h2>{currentUser.role === "manager" ? "The week, in focus." : `Your week, ${currentUser.name.split(" ")[0]}.`}</h2><p>{currentUser.role === "manager" ? "Keep staffing, time off, and attendance in view as the week takes shape." : "Your shifts, available hours, and time off are all here."}</p></div>
+                <button type="button" onClick={() => navigateTo("schedule")} className="sb-overview-action">View schedule <span aria-hidden="true">↗</span></button>
               </section>
 
-              <div className="mb-7 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                <StatCard title="Total employees" value={loading ? "—" : employees.length} subtitle="Employee records in the system" icon={Users} color="emerald" />
-                <StatCard title="Availability slots" value={loading ? "—" : availability.length} subtitle="Submitted employee time slots" icon={Clock3} color="emerald" />
-                <StatCard title="Departments" value={loading ? "—" : departments} subtitle="Departments represented" icon={BriefcaseBusiness} color="amber" />
-                <StatCard title="Database connection" value={loading ? "…" : connected ? "Online" : "Offline"} subtitle={connected ? "API data loaded successfully" : "Check the backend server"} icon={CalendarCheck} color={connected ? "blue" : "amber"} />
+              <div className="sb-metrics mb-7 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                <StatCard title={currentUser.role === "manager" ? "Active employees" : "My shifts"} value={loading ? "–" : currentUser.role === "manager" ? activeEmployees.length : shiftAssignments.length} subtitle={currentUser.role === "manager" ? "Available to schedule" : "Assigned this week"} />
+                <StatCard title="Availability" value={loading ? "–" : availability.length} subtitle="Weekly hours submitted" />
+                <StatCard title="Pending leave" value={loading ? "–" : leaveRequests.filter((request) => request.status === "pending").length} subtitle="Waiting for a decision" />
+                <StatCard title={currentUser.role === "manager" ? "Staffing issues" : "Unread updates"} value={loading ? "–" : currentUser.role === "manager" ? conflictItems.length : notifications.filter((item) => !item.readAt).length} subtitle={currentUser.role === "manager" ? "Review before publishing" : "Notifications to read"} />
               </div>
 
               <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-2">
@@ -1864,20 +1879,9 @@ function App() {
               </div>
 
               <Panel className="mt-6 p-5 sm:p-6">
-                <SectionHeading title="Workforce tools" subtitle="Manage scheduling, staffing risks, and employee leave from one place." />
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                  {[
-                    { icon: CalendarDays, title: "Weekly shift roster", description: "Assign employees to shifts based on availability." },
-                    { icon: AlertTriangle, title: "Conflict detection", description: "Flag overlapping shifts and unsuitable assignments." },
-                    { icon: ClipboardList, title: "Leave management", description: "Track leave requests and manager decisions." },
-                  ].map(({ icon: Icon, title, description }) => (
-                    <div key={title} className="rounded-xl border border-slate-200 p-4">
-                      <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-slate-100 text-slate-600"><Icon size={19} /></div>
-                      <p className="text-sm font-semibold text-slate-800">{title}</p>
-                      <p className="mt-1.5 text-xs leading-5 text-slate-500">{description}</p>
-                      <p className="mt-3 text-[11px] font-semibold uppercase tracking-wide text-emerald-700">Available</p>
-                    </div>
-                  ))}
+                <SectionHeading title="Next steps" subtitle="Take action where the week needs attention." />
+                <div className="sb-quick-links">
+                  {(currentUser.role === "manager" ? [["Schedule", "Review and publish the roster", "schedule"], ["Leave", "Decide pending requests", "leave"], ["Attendance", "Record published shifts", "attendance"]] : [["Schedule", "Check your assigned shifts", "schedule"], ["Availability", "Keep your hours current", "availability"], ["Leave", "Request time off", "leave"]]).map(([title, detail, page]) => <button type="button" key={page} onClick={() => navigateTo(page)}><strong>{title}</strong><span>{detail}</span><span aria-hidden="true">↗</span></button>)}
                 </div>
               </Panel>
             </>
@@ -1885,6 +1889,14 @@ function App() {
 
           {activePage === "employees" && (
             <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[360px_minmax(0,1fr)]">
+              <div className="xl:col-span-2">
+                <p className="text-xs font-bold uppercase tracking-[.14em] text-slate-500">{currentUser.business?.name || "Business workspace"}</p>
+                <p className="mt-1 text-sm text-slate-500">Add people to your business, then use Invite to give each person a one-time account code. Share it privately with the email shown.</p>
+                {inviteDetails && <div className="mt-4 rounded-xl border border-blue-200 bg-blue-50 p-4 text-sm dark:border-blue-900 dark:bg-slate-800" role="status">
+                  <div className="flex items-start justify-between gap-4"><div><strong>Invitation for {inviteDetails.email}</strong><p className="mt-1 text-slate-600 dark:text-slate-300">They should choose “Join a team” on the registration page and enter this code. It expires in 7 days and can be used once.</p></div><button type="button" aria-label="Dismiss invitation" onClick={() => setInviteDetails(null)}><X size={18} /></button></div>
+                  <div className="mt-3 flex flex-wrap items-center gap-3"><code className="break-all rounded-lg bg-white px-3 py-2 text-xs text-slate-900 dark:bg-slate-950 dark:text-white">{inviteDetails.inviteCode}</code><button type="button" className="rounded-lg bg-[#2457ff] px-3 py-2 text-xs font-semibold text-white" onClick={() => navigator.clipboard.writeText(inviteDetails.inviteCode).then(() => notify("success", "Invitation code copied. Share it privately.")).catch(() => notify("error", "Copy is unavailable here. Select and copy the code above."))}>Copy code</button></div>
+                </div>}
+              </div>
               {renderEmployeeForm()}
               <Panel className="overflow-hidden">
                 <div className="flex items-center justify-between gap-3 p-5 sm:px-6">
@@ -1923,6 +1935,13 @@ function App() {
             <p className="flex items-center gap-1.5"><span className={`h-1.5 w-1.5 rounded-full ${connected ? "bg-emerald-500" : "bg-amber-500"}`} />{connected ? "Connected to backend API" : "Backend connection unavailable"}</p>
           </footer>
         </main>
+        <nav className="mobile-dock" aria-label="Quick navigation">
+          {(currentUser.role === "manager" ? ["overview", "schedule", "employees", "leave", "notifications"] : ["overview", "schedule", "availability", "leave", "notifications"]).map((id) => {
+            const item = navItems.find((entry) => entry.id === id);
+            const Icon = item.icon;
+            return <button key={id} type="button" onClick={() => navigateTo(id)} className={activePage === id ? "active" : ""} aria-current={activePage === id ? "page" : undefined}><Icon size={18} strokeWidth={1.8} aria-hidden="true" /><span>{id === "overview" ? "Home" : id === "availability" ? "Hours" : id === "notifications" ? "Alerts" : item.label.split(" ")[0]}</span></button>;
+          })}
+        </nav>
       </div>
     </div>
   );

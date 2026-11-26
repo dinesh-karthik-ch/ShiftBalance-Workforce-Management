@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 
 const availabilitySchema = new mongoose.Schema(
   {
+    business: { type: mongoose.Schema.Types.ObjectId, ref: "Business", required: true, index: true },
     employee: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Employee",

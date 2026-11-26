@@ -2,6 +2,7 @@ const mongoose = require("mongoose");
 
 const notificationSchema = new mongoose.Schema(
   {
+    business: { type: mongoose.Schema.Types.ObjectId, ref: "Business", required: true, index: true },
     recipient: { type: mongoose.Schema.Types.ObjectId, ref: "Employee", required: true, index: true },
     title: { type: String, required: true, trim: true, maxlength: 120 },
     body: { type: String, required: true, trim: true, maxlength: 500 },

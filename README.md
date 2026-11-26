@@ -1,300 +1,85 @@
-# ShiftBalance — Smart Workforce Management System
+# ShiftBalance
 
-**Live application:** https://shiftbalance.netlify.app/  
-**Backend API:** https://shiftbalance-api.onrender.com  
-**GitHub repository:** https://github.com/dinesh-karthik-ch/ShiftBalance-Workforce-Management
+ShiftBalance helps businesses plan shifts with their workers. Managers can organize a team, create shift patterns, publish a weekly roster, review leave and scheduling conflicts, mark attendance, and see reports. Workers can share availability, see assigned shifts, request leave, and follow updates. The website and Android app use the same accounts and data.
 
-ShiftBalance is a full-stack workforce scheduling and attendance management application designed to help managers and employees coordinate shifts, availability, leave, and attendance from one place.
+Each business has its own workspace. The person who creates it becomes its first manager. Managers add workers and share one-time invitation codes for them to create accounts. An email address currently belongs to one business workspace.
 
-## Contents
+**Website:** [shiftbalance-one.vercel.app](https://shiftbalance-one.vercel.app/).
 
-- [Overview](#overview)
-- [Live Demo](#live-demo)
-- [Features](#features)
-- [Technology Stack](#technology-stack)
-- [Application Architecture](#application-architecture)
-- [Project Structure](#project-structure)
-- [Run Locally](#run-locally)
-- [Environment Variables](#environment-variables)
-- [Testing and Build](#testing-and-build)
-- [Deployment](#deployment)
-- [Security Notes](#security-notes)
-- [Team](#team)
+**Android APK:** [Open the current build on your phone](https://expo.dev/accounts/dineshkarthik_ch/projects/shiftbalance-mobile/builds/47b7aea1-9fcf-4649-ad25-868fac5ffd0d) and tap **Install**.
 
-## Overview
+## Project layout
 
-Manual workforce scheduling can lead to overlapping shifts, understaffing, availability conflicts, and inconsistent attendance records. ShiftBalance brings these workflows into a centralized dashboard with separate manager and employee experiences.
+| Folder | What runs there |
+| --- | --- |
+| `frontend/` | React and Vite website |
+| `backend/` | Express API and MongoDB models |
+| `mobile/` | Expo Android app |
 
-Managers can manage employees, configure reusable shift templates, generate and publish schedules, review conflicts, handle leave requests, track attendance, and view reports. Employees can sign in, submit availability and leave requests, view assigned shifts, and receive in-app notifications.
+The API and MongoDB are shared by both clients. The website can be hosted on Vercel; the API needs its own running service, such as the existing Render service. Vercel hosting for the frontend alone does not deploy the API.
 
-## Live Demo
+## Run locally
 
-- **Frontend:** [shiftbalance.netlify.app](https://shiftbalance.netlify.app/)
-- **Backend health check:** [shiftbalance-api.onrender.com](https://shiftbalance-api.onrender.com/)
+Use Node.js 22.13 or newer, npm, and a MongoDB database. Run the API and website in separate terminals.
 
-The frontend and backend are deployed separately. The frontend communicates with the Express API, which connects to MongoDB Atlas for persistent storage.
+1. In `backend/`, run `npm ci`. Create `backend/.env` with your own values:
 
-## Features
+   ```env
+   PORT=5000
+   MONGODB_URI=your_mongodb_connection_string
+   JWT_SECRET=a_random_secret_at_least_32_characters_long
+   FRONTEND_URL=http://localhost:5173
+   ```
 
-### Manager workspace
-- Create, view, edit, and manage employee records.
-- Configure reusable shift templates and staffing requirements.
-- Generate weekly shift schedules.
-- Review scheduling issues such as overlapping assignments, availability conflicts, leave conflicts, inactive employees, and staffing shortages.
-- Publish schedules for employees.
-- Review and manage leave requests.
-- Record and review attendance.
-- View dashboard summaries and reports.
-- Export attendance records to CSV.
+   Run `npm run dev`. The API responds at `http://localhost:5000/api`.
 
-### Employee workspace
-- Sign up and log in.
-- Role-based access to employee and manager experiences.
-- Submit and manage weekly availability.
-- Submit leave requests and check their status.
-- View assigned shifts and published schedules.
-- Receive in-app notifications about relevant updates.
+2. In `frontend/`, run `npm ci`. Create `frontend/.env.local`:
 
-### Scheduling and attendance
-- Availability-aware scheduling workflows.
-- Shift templates with configurable times and staffing requirements.
-- Conflict review around schedule planning and publication.
-- Attendance statuses including **Present**, **Late**, and **Absent**.
-- Attendance data persists in MongoDB and can be reviewed after refreshing the application.
+   ```env
+   VITE_API_URL=http://localhost:5000/api
+   ```
 
-### User experience
-- Responsive dashboard layout for desktop and smaller screens.
-- Light and dark themes.
-- Custom ShiftBalance branding, favicon, and refreshed hero section.
-- Sidebar navigation and dashboard views for core workflows.
+   Run `npm run dev` and open the URL printed by Vite.
 
-## Technology Stack
+3. In `mobile/`, run `npm ci` and `npm start` for an Expo development preview. The installed APK does not need the preview server. The app uses `https://shiftbalance-api.onrender.com/api` unless `EXPO_PUBLIC_API_URL` is set before building. A phone cannot reach your computer through `localhost`; use its LAN address for local API testing.
 
-| Layer | Technologies |
-|---|---|
-| Frontend | React, Vite |
-| Styling | Tailwind CSS, custom CSS |
-| Icons | Lucide React |
-| Backend | Node.js, Express.js |
-| Database | MongoDB Atlas, Mongoose |
-| Authentication | JSON Web Tokens (JWT), bcryptjs |
-| API | REST endpoints |
-| Testing | Node.js built-in test runner |
-| Version control | Git, GitHub |
-| Frontend hosting | Netlify |
-| Backend hosting | Render |
+The `.env` files are ignored by Git. Keep database credentials and `JWT_SECRET` only on the backend. `VITE_` and `EXPO_PUBLIC_` values are visible in client builds and must never contain secrets.
 
-## Application Architecture
+## Check and build
 
-```text
-Employee / Manager
-        |
-        v
-React + Vite frontend
-(Netlify)
-        |
-        | HTTPS requests to /api
-        v
-Express REST API
-(Render)
-        |
-        | Mongoose
-        v
-MongoDB Atlas
-```
-
-The frontend handles the user interface and sends requests to the backend API. The backend handles data operations, authentication, and authorization, while MongoDB Atlas stores application records.
-
-## Project Structure
-
-```text
-ShiftBalance/
-├── backend/
-│   ├── middleware/
-│   │   └── auth.js
-│   ├── models/
-│   │   ├── Attendance.js
-│   │   ├── Availability.js
-│   │   ├── Employee.js
-│   │   ├── LeaveRequest.js
-│   │   ├── Notification.js
-│   │   ├── ShiftAssignment.js
-│   │   └── ShiftTemplate.js
-│   ├── scripts/
-│   ├── tests/
-│   ├── package.json
-│   └── server.js
-├── frontend/
-│   ├── public/
-│   │   └── favicon.svg
-│   ├── src/
-│   │   ├── assets/
-│   │   ├── App.jsx
-│   │   ├── App.css
-│   │   ├── index.css
-│   │   └── main.jsx
-│   ├── index.html
-│   ├── package.json
-│   └── vite.config.js
-└── README.md
-```
-
-## Run Locally
-
-### Prerequisites
-
-- [Node.js](https://nodejs.org/) and npm
-- A [MongoDB Atlas](https://www.mongodb.com/atlas) cluster or another MongoDB instance
-- Git
-
-### 1. Clone the repository
-
-```bash
-git clone https://github.com/dinesh-karthik-ch/ShiftBalance-Workforce-Management.git
-cd ShiftBalance-Workforce-Management
-```
-
-### 2. Configure and start the backend
-
-```bash
-cd backend
-npm install
-```
-
-Create a `backend/.env` file:
-
-```env
-PORT=5000
-MONGODB_URI=your_mongodb_connection_string
-JWT_SECRET=replace_with_a_long_random_secret
-FRONTEND_URL=http://localhost:5173
-```
-
-Use your own MongoDB connection string and a strong random JWT secret. Do not commit this file.
-
-Start the API:
-
-```bash
-npm run dev
-```
-
-The backend should start at `http://localhost:5000`.
-
-### 3. Configure and start the frontend
-
-Open a second terminal from the project root:
-
-```bash
-cd frontend
-npm install
-```
-
-Create `frontend/.env.local`:
-
-```env
-VITE_API_URL=http://localhost:5000/api
-```
-
-Start the Vite development server:
-
-```bash
-npm run dev
-```
-
-Open the local URL printed by Vite, usually `http://localhost:5173`.
-
-### 4. Sign in
-
-Use an existing account in your configured database or register through the app. Newly registered accounts should not be able to grant themselves manager privileges. Manager access should be assigned only by an authorized administrator.
-
-## Environment Variables
-
-### Backend
-
-| Variable | Purpose |
-|---|---|
-| `PORT` | Port used by the Express server; the hosting platform may provide this automatically. |
-| `MONGODB_URI` | MongoDB connection string. Keep it private. |
-| `JWT_SECRET` | Secret used to sign authentication tokens. Use a strong, unique value. |
-| `FRONTEND_URL` | Allowed frontend origin for CORS. Set to the deployed frontend URL in production. |
-
-### Frontend
-
-| Variable | Purpose |
-|---|---|
-| `VITE_API_URL` | Backend API base URL, including `/api`. |
-
-For the current deployment, the frontend API variable should point to:
-
-```env
-VITE_API_URL=https://shiftbalance-api.onrender.com/api
-```
-
-Set environment variables in the hosting provider dashboard rather than committing secrets to the repository.
-
-## Testing and Build
-
-Run these commands from the project root as appropriate.
-
-**Check backend JavaScript syntax**
-```bash
-node --check backend/server.js
-```
-
-**Run backend API tests**
-```bash
+```powershell
 cd backend
 npm run test:api
-```
 
-**Build the frontend for production**
-```bash
-cd frontend
-npm run build
-```
-
-**Run the frontend lint check**
-```bash
+cd ../frontend
 npm run lint
+npm run build
+
+cd ../mobile
+npx expo export --platform android
 ```
 
-Before a release, manually test sign-up, login, role permissions, employee management, availability, scheduling, schedule publishing, leave requests, attendance persistence, reports, and CSV export.
+The `preview` profile in `mobile/eas.json` builds an installable Android APK:
 
-## Deployment
+```powershell
+cd mobile
+npx --yes eas-cli@latest build --platform android --profile preview
+```
 
-### Frontend — Netlify
-- Site: [https://shiftbalance.netlify.app/](https://shiftbalance.netlify.app/)
-- Base directory: `frontend`
-- Build command: `npm run build`
-- Publish directory: `dist`
-- Environment variable: `VITE_API_URL=https://shiftbalance-api.onrender.com/api`
+Version 1.0.6 has Android version code 7. Increase `android.versionCode` in `mobile/app.json` for each later installable update. The APK contains the code from its build; changing the website does not update an installed APK.
 
-### Backend — Render
-- Service: [https://shiftbalance-api.onrender.com](https://shiftbalance-api.onrender.com)
-- Root directory: `backend`
-- Build command: `npm install`
-- Start command: `npm start`
-- Configure `MONGODB_URI`, `JWT_SECRET`, and `FRONTEND_URL` in Render's environment settings. Set `FRONTEND_URL` to `https://shiftbalance.netlify.app`.
+## Deploy the current update
 
-### Database — MongoDB Atlas
-The backend uses MongoDB Atlas for persistent data. Ensure the database user, network access rules, and connection string are configured correctly.
+The website was deployed from the local `frontend/` files to the `shiftbalance` Vercel project, before pushing to GitHub. Its Production environment has `VITE_API_URL=https://shiftbalance-api.onrender.com/api`. The Vite build output is `dist`; `frontend/vercel.json` handles direct visits to app routes. To deploy later local changes, link the folder to that existing project and run `npx --yes vercel@latest --prod`. The local `.vercel` settings folder is ignored by Git.
 
-After deploying changes, test the live site end-to-end. If the frontend cannot call the API, verify `VITE_API_URL` and the backend's `FRONTEND_URL` CORS setting.
+The updated API cannot be uploaded from a local folder to the existing Git-backed Render service: Render's manual deploy uses a commit in its linked repository. Push the repository before updating that service. Until the backend is updated, new business accounts and invitations on the deployed website may fail.
 
-## Security Notes
+1. **Back up the live MongoDB data.** On its first start, the updated API groups preexisting records into a legacy business workspace and updates the shift-pattern index. Keep the existing MongoDB connection and `JWT_SECRET` so existing accounts remain usable.
+2. Push this repository. Deploy the updated `backend/` code to the **existing Render web service**. Its root directory should be `backend`, build command `npm ci`, and start command `npm start`. Keep `MONGODB_URI` and `JWT_SECRET` configured there. Check the Render logs for a successful MongoDB connection and startup.
+3. Add the Vercel production URL's exact origin (no trailing slash) to Render's `FRONTEND_URL` and save and deploy. Separate multiple allowed origins with commas if the older Netlify site still needs API access. Test sign-in, business creation, an invitation, and the website's Android download button on the deployed domain.
 
-- Never commit `.env` files, MongoDB credentials, JWT secrets, or authentication tokens.
-- Keep example environment files limited to placeholders.
-- Use a strong, unique JWT secret in production.
-- Restrict MongoDB network access where practical.
-- Enforce authorization on the backend; hiding UI elements alone is not access control.
-- Do not expose manager credentials or create a public default manager account.
-- Use test data when demonstrating the public deployment.
+The QR on the landing page opens the website's Android section, so it can remain the same when the APK link changes. It uses the current site URL by default. If you use a permanent custom domain or want preview deployments to show the production QR, set `VITE_PUBLIC_SITE_URL` to that full URL in Vercel and redeploy. Print the QR only after that URL is final. When you make another APK, update the build link in `frontend/src/AndroidDownload.jsx` and this README.
 
-## Team
+## Notes
 
-Developed as a Software Engineering team project
-
-## License
-
-This project was developed for academic and demonstration purposes. No open-source license has been added; contact the maintainers before redistributing or reusing it.
+This project was made as a Software Engineering project. It has no open-source license attached. The APK is shared through Expo internal distribution, not the Google Play Store.
